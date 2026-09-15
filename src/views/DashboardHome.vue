@@ -453,7 +453,7 @@ const closeSubscribeModal = () => {
 }
 
 const hiddifyLink = computed(() => `hiddify://import/${subscribeUrl.value}&flag=sing#${document.title}`)
-const singboxLink = computed(() => `sing-box://import-remote-profile?url=${encodeURIComponent(subscribeUrl.value)}#${document.title}`)
+const singboxLink = computed(() => `sing-box://import-remote-profile?url=${encodeURIComponent(subscribeUrl.value + '&flag=sing-box')}#${document.title}`)
 const clashMetaLink = computed(() => `clash://install-config?url=${encodeURIComponent(subscribeUrl.value + '&flag=meta')}&name=${encodeURIComponent(document.title)}`)
 
 const openClient = (href: string) => { window.location.href = href }

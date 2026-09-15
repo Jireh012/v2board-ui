@@ -31,6 +31,8 @@ function toAbsoluteSubscribeUrl(raw: string | null | undefined): string {
 
 **UX**: Copy actions should use a toast (not `alert`) for success/failure.
 
+**Sing-box one-click import**: append `&flag=sing-box` on the HTTP subscribe URL inside `sing-box://import-remote-profile?url=…`. Official SFA UAs (`SFA/1.14.0`) do not contain the substring `sing`; without the query flag the API used to emit a URI list and the client generated DNS rules that sing-box 1.14 rejects (`match_response` required). Clash Meta already uses `&flag=meta` the same way.
+
 **Related**: Backend resolution order in API `backend/subscribe-delivery.md`.
 
 ---
