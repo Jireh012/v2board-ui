@@ -147,6 +147,16 @@ Or raise local specificity: `body.admin-theme .modal.modal-edit { width: … !im
 
 ---
 
+## Convention: External subscribe permission groups
+
+**What**: Source edit modal has an optional permission-group checkbox grid. Saving sends `group_id: number[]`. An empty selection is valid and means every user can receive that source.
+
+**List**: Under the source name, show group names joined by `、`, or `全部用户` when `group_id` is missing or empty. An id that is no longer in the group list renders as `#id`.
+
+**Don't**: Require at least one group. Don't hide admin node rows by the source's groups. Empty here is not the panel-node rule (panel nodes with no group are invisible).
+
+---
+
 ## Convention: External subscribe「上次同步」cell
 
 **What**: Show badge + **time** + message on separate lines/rows.

@@ -15,6 +15,8 @@ export interface ExternalSubscribeSource {
   /** 0 direct; 1 auto pre-proxy via reachable library node */
   pre_proxy_enable?: number
   remark?: string | null
+  /** Empty or missing means every available user can see this source */
+  group_id?: number[] | null
   name_filters?: ExternalNameFilterRule[] | null
   last_sync_at?: number | null
   last_sync_status?: string | null
@@ -58,6 +60,7 @@ export function saveExternalSource(body: {
   pre_proxy_enable?: number
   remark?: string
   name_filters?: ExternalNameFilterRule[]
+  group_id?: number[] | null
 }): Promise<boolean> {
   return request<boolean>(apiUrl('admin', '/external-subscribe/save'), {
     method: 'POST',

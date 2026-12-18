@@ -70,6 +70,7 @@
               <td>
                 <div class="name-cell">
                   <span class="name">{{ s.name }}</span>
+                  <span class="group-line" :class="{ 'is-all': !hasGroupLimit(s) }" :title="groupLabel(s)">{{ groupLabel(s) }}</span>
                   <span v-if="s.remark" class="remark">{{ s.remark }}</span>
                 </div>
               </td>
@@ -135,7 +136,7 @@
 
     <Teleport to="body">
       <div v-if="showModal" class="modal-mask" @click.self="showModal = false">
-        <div class="modal">
+        <div class="modal modal-edit">
           <div class="modal-header">
             <div>
               <h2>{{ editId ? '编辑订阅源' : '添加订阅源' }}</h2>
@@ -173,6 +174,24 @@
                   </label>
                   <button type="button" class="btn-sm danger" @click="removeFilterRule(idx)">删除</button>
                 </div>
+              </div>
+            </div>
+            <div class="form-row">
+              <label>权限组</label>
+              <p class="filter-hint">不选表示所有用户可见；勾选后只有这些权限组能在订阅里看到该源节点。</p>
+              <div v-if="groupsLoading" class="check-hint">权限组加载中…</div>
+              <div v-else-if="!groups.length" class="check-hint">暂无权限组，请先在「权限组管理」中创建。</div>
+              <div v-else class="check-grid">
+                <label
+                  v-for="g in groups"
+                  :key="g.id"
+                  class="check-item"
+                  :class="{ selected: selectedGroupIds.includes(g.id) }"
+                >
+                  <input v-model="selectedGroupIds" type="checkbox" :value="g.id" />
+                  <span class="check-name">{{ g.name }}</span>
+                  <span class="check-id">#{{ g.id }}</span>
+                </label>
               </div>
             </div>
             <label class="switch-row">
@@ -266,6 +285,7 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
+import { fetchGroups, type ServerGroup } from '../../api/admin/group'
 import {
   dropExternalSource,
   fetchExternalNodes,
@@ -295,6 +315,9 @@ const form = reactive({
   pre_proxy_enable: false,
   name_filters: [] as ExternalNameFilterRule[]
 })
+const groups = ref<ServerGroup[]>([])
+const groupsLoading = ref(false)
+const selectedGroupIds = ref<number[]>([])
 
 const showNodes = ref(false)
 const nodesLoading = ref(false)
@@ -329,6 +352,40 @@ async function load() {
   } finally {
     loading.value = false
   }
+  void refreshGroups()
+}
+
+async function refreshGroups() {
+  groupsLoading.value = true
+  try {
+    groups.value = await fetchGroups()
+  } catch (e) {
+    console.error(e)
+  } finally {
+    groupsLoading.value = false
+  }
+}
+
+function normalizeGroupIds(raw?: number[] | null): number[] {
+  if (!raw?.length) return []
+  const ids: number[] = []
+  for (const value of raw) {
+    const id = Number(value)
+    if (Number.isInteger(id) && id > 0 && !ids.includes(id)) ids.push(id)
+  }
+  return ids
+}
+
+function hasGroupLimit(s: ExternalSubscribeSource) {
+  return normalizeGroupIds(s.group_id).length > 0
+}
+
+function groupLabel(s: ExternalSubscribeSource) {
+  const ids = normalizeGroupIds(s.group_id)
+  if (!ids.length) return '全部用户'
+  return ids
+    .map((id) => groups.value.find((g) => g.id === id)?.name || `#${id}`)
+    .join('、')
 }
 
 function fmtTime(ts?: number | null) {
@@ -431,6 +488,8 @@ function openAdd() {
   form.enable = true
   form.pre_proxy_enable = false
   form.name_filters = []
+  selectedGroupIds.value = []
+  void refreshGroups()
   showModal.value = true
 }
 
@@ -446,6 +505,8 @@ function openEdit(s: ExternalSubscribeSource) {
     replacement: r.replacement ?? '',
     regex: !!r.regex
   }))
+  selectedGroupIds.value = normalizeGroupIds(s.group_id)
+  void refreshGroups()
   showModal.value = true
 }
 
@@ -474,7 +535,8 @@ async function doSave() {
       remark: form.remark.trim(),
       enable: form.enable ? 1 : 0,
       pre_proxy_enable: form.pre_proxy_enable ? 1 : 0,
-      name_filters
+      name_filters,
+      group_id: normalizeGroupIds(selectedGroupIds.value)
     })
     showModal.value = false
     await load()
@@ -703,6 +765,18 @@ load()
 .remark {
   font-size: 12px;
   color: #94a3b8;
+}
+
+.group-line {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.group-line.is-all {
+  color: #94a3b8;
+  font-weight: 600;
 }
 
 .url-cell {
@@ -990,6 +1064,16 @@ load()
   overflow: hidden;
 }
 
+.modal.modal-edit {
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal.modal-edit .modal-body {
+  overflow: auto;
+}
+
 .nodes-modal {
   width: min(1320px, 96vw) !important;
   max-width: 96vw !important;
@@ -1262,6 +1346,74 @@ load()
   font-weight: 600;
   color: #64748b;
   white-space: nowrap;
+}
+
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 8px;
+  padding: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  max-height: 168px;
+  overflow-y: auto;
+}
+
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-main);
+}
+
+.check-item:hover,
+.check-item.selected {
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.check-item.selected {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+}
+
+.check-item input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--primary-color, #2563eb);
+  flex-shrink: 0;
+}
+
+.check-name {
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.check-id {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.check-hint {
+  font-size: 12px;
+  color: #64748b;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px dashed #e2e8f0;
+  border-radius: 10px;
 }
 
 @media (max-width: 720px) {
